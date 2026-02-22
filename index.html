@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MongoDB Labs API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist/swagger-ui.css" />
+  
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-color: #f8f9fa;
+    }
+
+    .header-title {
+      text-align: center;
+      color: #3b4151;
+      margin-bottom: 30px;
+    }
+
+    .nav-container {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 40px;
+    }
+
+    .nav-btn {
+      text-decoration: none;
+      color: #495057;
+      background-color: #ffffff;
+      padding: 12px 24px;
+      border: 2px solid #e9ecef;
+      border-radius: 30px;
+      font-weight: 600;
+      font-size: 15px;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    .nav-btn:hover {
+      border-color: #89bf04;
+      color: #89bf04;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .nav-btn.active {
+      background-color: #89bf04;
+      color: #ffffff;
+      border-color: #89bf04;
+      box-shadow: 0 4px 12px rgba(137, 191, 4, 0.4);
+    }
+
+    #swagger-ui {
+      background-color: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 20px;
+      max-width: 1460px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+
+  <h1 class="header-title">MongoDB Laboratory API</h1>
+
+  <div class="nav-container">
+    <a href="?variant=demo" class="nav-btn" data-variant="demo">Приклад</a>
+    <a href="?variant=variant-1" class="nav-btn" data-variant="variant-1">Варіант 1 (E-commerce)</a>
+    <a href="?variant=variant-2" class="nav-btn" data-variant="variant-2">Варіант 2 (Social Network)</a>
+    <a href="?variant=variant-3" class="nav-btn" data-variant="variant-3">Варіант 3 (Task Manager)</a>
+    <a href="?variant=variant-4" class="nav-btn" data-variant="variant-4">Варіант 4 (LMS)</a>
+    <a href="?variant=variant-5" class="nav-btn" data-variant="variant-5">Варіант 5 (Food Delivery)</a>
+  </div>
+
+  <div id="swagger-ui"></div>
+
+  <script src="https://unpkg.com/swagger-ui-dist/swagger-ui-bundle.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const variant = urlParams.get('variant') || 'variant-1';
+
+    const activeBtn = document.querySelector(`.nav-btn[data-variant="${variant}"]`);
+    if (activeBtn) {
+      activeBtn.classList.add('active');
+    }
+
+    window.onload = () => {
+      SwaggerUIBundle({
+        url: `${variant}/openapi.yaml`,
+        dom_id: "#swagger-ui",
+      });
+    };
+  </script>
+</body>
+</html>
