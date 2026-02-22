@@ -1,0 +1,513 @@
+openapi: 3.0.0
+info:
+  title: Cinema Ticketing API (Demo)
+  description: 
+    Прототип API для демонстрації запитів до БД в лабораторній
+  version: 1.0.0
+
+tags:
+  - name: Users
+    description: Реєстрація та профілі клієнтів
+  - name: Movies
+    description: Фільми та відгуки
+  - name: Halls
+    description: Шаблони залів (схеми рядів та місць)
+  - name: Showtimes
+    description: Сеанси та керування зайнятістю місць
+  - name: Tickets
+    description: Оформлення квитків та історія замовлень
+  - name: Analytics
+    description: Аналітика касових зборів
+
+security:
+  - bearerAuth: []
+
+paths:
+  /users/signup:
+    post:
+      tags:
+        - Users
+      summary: Реєстрація нового користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувач успішно створений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Користувач з таким email вже існує
+
+  /users/login:
+    post:
+      tags:
+        - Users
+      summary: Авторизація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Успішна авторизація, повертає токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Невірний email або пароль
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Отримати дані профілю
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Дані профілю користувача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/tickets:
+    get:
+      tags:
+        - Users
+      summary: Історія квитків користувача
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список усіх квитків користувача
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ticket'
+
+  # ================= MOVIES =================
+  /movies:
+    get:
+      tags:
+        - Movies
+      summary: Отримати список фільмів
+      security: []
+      parameters:
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: Список фільмів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Movie'
+    post:
+      tags:
+        - Movies
+      summary: Додати новий фільм (Адмін)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieInput'
+      responses:
+        '201':
+          description: Фільм створено
+
+  /movies/{id}/reviews:
+    post:
+      tags:
+        - Movies
+      summary: Додати відгук до фільму
+      description: ID користувача береться з JWT токена на бекенді.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+      responses:
+        '201':
+          description: Відгук успішно додано
+
+  # ================= HALLS =================
+  /halls:
+    get:
+      tags:
+        - Halls
+      summary: Отримати список шаблонів залів
+      security: []
+      responses:
+        '200':
+          description: Список доступних залів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Hall'
+    post:
+      tags:
+        - Halls
+      summary: Створити шаблон залу
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HallInput'
+      responses:
+        '201':
+          description: Зал створено
+
+  # ================= SHOWTIMES =================
+  /showtimes:
+    post:
+      tags:
+        - Showtimes
+      summary: Створити сеанс
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShowtimeInput'
+      responses:
+        '201':
+          description: Сеанс створено
+    get:
+      tags:
+        - Showtimes
+      summary: Список сеансів з деталями фільму та залу
+      security: []
+      parameters:
+        - name: startDate
+          in: query
+          description: Початок періоду 
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          description: Кінець періоду 
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Список сеансів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShowtimeDetailed'
+
+  /showtimes/{id}/seats:
+    patch:
+      tags:
+        - Showtimes
+      summary: Керування станом місць
+      description: |
+        Цей метод дозволяє змінити статус одного або декількох місць (наприклад адміністратором).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [free, booked]
+                seats:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      rowNumber: { type: integer }
+                      seatNumber: { type: integer }
+      responses:
+        '200':
+          description: Місця успішно оновлено
+
+  # ================= TICKETS =================
+  /tickets:
+    post:
+      tags:
+        - Tickets
+      summary: Оформити купівлю квитка
+      description: Сервер самостійно вираховує `totalAmount` на основі ціни сеансу та кількості місць, а також підтягує `userId` з токена.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketCreate'
+      responses:
+        '201':
+          description: Квиток успішно створено та оплачено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+
+  /tickets/{id}/cancel:
+    patch:
+      tags:
+        - Tickets
+      summary: Скасувати квиток
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Квиток скасовано, місця звільнено
+
+  # ================= ANALYTICS =================
+  /analytics/movies/revenue:
+    get:
+      tags:
+        - Analytics
+      summary: Звіт по доходах
+      responses:
+        '200':
+          description: Статистика по касі фільмів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MovieRevenue'
+
+components:
+  components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Для отримання доступу, введіть ваш JWT токен. Swagger автоматично підставить `Bearer ` перед токеном.
+        
+        **Очікуваний Payload (вміст) вашого JWT токена:**
+        ```json
+        {
+          "userId": "5f8d04b3a6b5e81234567890", 
+          "email": "user@example.com",
+          "role": "customer",
+          "iat": 1624623421,
+          "exp": 1624627021
+        }
+        ```
+
+  schemas:
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string, description: "JWT токен для доступу" }
+        user: { $ref: '#/components/schemas/User' }
+
+    UserBase:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+
+    UserInput:
+      allOf:
+        - $ref: '#/components/schemas/UserBase'
+        - type: object
+          required: [password]
+          properties:
+            password: { type: string, format: password }
+
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserBase'
+        - type: object
+          properties:
+            _id: { type: string }
+            role: { type: string, enum: [customer, admin], default: customer }
+            createdAt: { type: string, format: date-time }
+
+    MovieInput:
+      type: object
+      required: [title, duration]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        duration: { type: integer }
+        genres:
+          type: array
+          items:
+            type: string
+            enum: [Action, Comedy, Drama, Sci-Fi, Horror, Documentary]
+
+    ReviewInput:
+      type: object
+      required: [text, rating]
+      properties:
+        text: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+
+    Review:
+      type: object
+      properties:
+        _id: { type: string }
+        userName: { type: string, description: "Ім'я автора відгуку" }
+        text: { type: string }
+        rating: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    Movie:
+      allOf:
+        - $ref: '#/components/schemas/MovieInput'
+        - type: object
+          properties:
+            _id: { type: string }
+            averageRating: { type: number }
+            reviews: { type: array, items: { $ref: '#/components/schemas/Review' } }
+
+    Seat:
+      type: object
+      properties:
+        seatNumber: { type: integer }
+        status: { type: string, enum: [free, booked, sold], default: free }
+
+    Row:
+      type: object
+      properties:
+        rowNumber: { type: integer }
+        seats: { type: array, items: { $ref: '#/components/schemas/Seat' } }
+
+    HallInput:
+      type: object
+      required: [name, layout]
+      properties:
+        name: { type: string }
+        layout: { type: array, items: { $ref: '#/components/schemas/Row' } }
+
+    Hall:
+      allOf:
+        - $ref: '#/components/schemas/HallInput'
+        - type: object
+          properties:
+            _id: { type: string }
+
+    ShowtimeInput:
+      type: object
+      required: [movieId, hallId, startTime, price]
+      properties:
+        movieId: { type: string }
+        hallId: { type: string }
+        startTime: { type: string, format: date-time }
+        price: { type: number }
+        format: { type: string, enum: [2D, 3D, IMAX], default: 2D }
+
+    ShowtimeDetailed:
+      type: object
+      properties:
+        _id: { type: string }
+        startTime: { type: string, format: date-time }
+        price: { type: number }
+        format: { type: string, enum: [2D, 3D, IMAX] }
+        movie:
+          $ref: '#/components/schemas/Movie'
+        hall:
+          type: object
+          properties:
+            _id: { type: string }
+            name: { type: string }
+        seatingPlan:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+
+    TicketCreate:
+      type: object
+      required: [showtimeId, seats]
+      properties:
+        showtimeId: { type: string }
+        seats:
+          type: array
+          items:
+            type: object
+            properties:
+              rowNumber: { type: integer }
+              seatNumber: { type: integer }
+
+    Ticket:
+      allOf:
+        - $ref: '#/components/schemas/TicketCreate'
+        - type: object
+          properties:
+            _id: { type: string }
+            userId: { type: string, description: "ID користувача, що купив квиток" }
+            totalAmount: { type: number, description: "Розрахована сума" }
+            status: { type: string, enum: [PAID, CANCELLED] }
+            createdAt: { type: string, format: date-time }
+
+    MovieRevenue:
+      type: object
+      properties:
+        movieId: { type: string }
+        movieTitle: { type: string }
+        totalRevenue: { type: number, description: "Загальна сума з продажу квитків" }
+        ticketsSold: { type: integer, description: "Кількість проданих квитків" }
