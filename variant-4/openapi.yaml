@@ -1,0 +1,797 @@
+openapi: 3.0.0
+info:
+  title: LMS E-Learning API (MongoDB Lab)
+  description: |
+    Прототип API для платформи онлайн-курсів (LMS).
+  version: 1.0.0
+tags:
+  - name: Auth
+    description: Реєстрація та авторизація користувачів
+  - name: Users
+    description: Профілі студентів та інструкторів, збережені курси
+    
+  - name: Courses
+    description: Каталог курсів, пошук, фільтрація та подвійно вкладені структури
+  - name: Enrollments
+    description: Запис на курси та відстеження прогресу навчання
+  - name: Reviews
+    description: Система оцінювання та відгуків
+  - name: Analytics
+    description: Статистика продажів та залученості студентів
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Авторизація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Успішна авторизація, повертає токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Невірний email або пароль
+
+  /users:
+    post:
+      tags:
+        - Auth
+      summary: Реєстрація користувача (Студент або Інструктор)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувача створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Деталі профілю
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Профіль користувача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/wishlist:
+    post:
+      tags:
+        - Users
+      summary: Додати курс до списку бажаного
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - courseId
+              properties:
+                courseId:
+                  type: string
+      responses:
+        '200':
+          description: Курс додано до wishlist
+
+  /users/{id}/wishlist/{courseId}:
+    delete:
+      tags:
+        - Users
+      summary: Видалити курс зі списку бажаного
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Курс видалено
+
+  /courses:
+    get:
+      tags:
+        - Courses
+      summary: Каталог курсів (з фільтрацією по категорії, ціні та рейтингу)
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: minRating
+          in: query
+          schema:
+            type: number
+        - name: isFree
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Масив курсів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Course'
+    post:
+      tags:
+        - Courses
+      summary: Створення нового курсу (Тільки для Інструкторів)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Курс створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+
+  /courses/search:
+    get:
+      tags:
+        - Courses
+      summary: Повнотекстовий пошук по назві, опису та тегах
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Результати пошуку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Course'
+
+  /courses/autocomplete:
+    get:
+      tags:
+        - Courses
+      summary: Швидкий підбір курсів (Автокомпліт по title)
+      description: Повертає лише _id, title та обкладинку для випадаючого списку.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Короткий список знайдених курсів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    title:
+                      type: string
+                    thumbnailUrl:
+                      type: string
+
+  /courses/{id}:
+    get:
+      tags:
+        - Courses
+      summary: Деталі курсу разом із навчальним планом
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Курс знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+    patch:
+      tags:
+        - Courses
+      summary: Редагувати базову інформацію курсу
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                price:
+                  type: number
+      responses:
+        '200':
+          description: Курс оновлено
+    delete:
+      tags:
+        - Courses
+      summary: Видалити курс
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Курс успішно видалено
+
+  /courses/{id}/modules:
+    post:
+      tags:
+        - Courses
+      summary: Додати новий модуль до курсу
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Модуль додано
+
+  /courses/{id}/modules/{moduleId}/lessons:
+    post:
+      tags:
+        - Courses
+      summary: Додати урок до модуля
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: moduleId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonInput'
+      responses:
+        '201':
+          description: Урок додано
+
+  /courses/{id}/modules/{moduleId}/lessons/{lessonId}:
+    patch:
+      tags:
+        - Courses
+      summary: Оновити контент уроку
+      description: Оновлює конкретний урок всередині конкретного модуля.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: moduleId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                videoUrl:
+                  type: string
+      responses:
+        '200':
+          description: Урок оновлено
+    delete:
+      tags:
+        - Courses
+      summary: Видалити урок
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: moduleId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Урок видалено
+          
+  /enrollments:
+    post:
+      tags:
+        - Enrollments
+      summary: Записатися на курс
+      description: Створює запис Enrollment та ініціалізує прогрес.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - studentId
+                - courseId
+              properties:
+                studentId:
+                  type: string
+                courseId:
+                  type: string
+                pricePaid:
+                  type: number
+      responses:
+        '201':
+          description: Зарахування успішне
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrollment'
+
+  /enrollments/{id}/progress:
+    patch:
+      tags:
+        - Enrollments
+      summary: Відмітити урок як пройдений
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - lessonId
+              properties:
+                lessonId:
+                  type: string
+      responses:
+        '200':
+          description: Прогрес оновлено
+
+  /users/{id}/enrollments:
+    get:
+      tags:
+        - Enrollments
+      summary: Мої курси (Навчання)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список курсів з прогресом
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Enrollment'
+
+  /courses/{courseId}/reviews:
+    get:
+      tags:
+        - Reviews
+      summary: Отримати відгуки до курсу
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Масив відгуків
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
+    post:
+      tags:
+        - Reviews
+      summary: Залишити відгук
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - studentId
+                - rating
+                - comment
+              properties:
+                studentId:
+                  type: string
+                rating:
+                  type: number
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+      responses:
+        '201':
+          description: Відгук додано
+
+  /analytics/instructors/{instructorId}/revenue:
+    get:
+      tags:
+        - Analytics
+      summary: Фінансовий звіт інструктора
+      description: Шукає всі курси інструктора.
+      parameters:
+        - name: instructorId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Звіт про доходи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalRevenue:
+                    type: number
+                  totalEnrollments:
+                    type: integer
+
+  /analytics/courses/top-rated:
+    get:
+      tags:
+        - Analytics
+      summary: ТОП курсів за рейтингом та кількістю відгуків
+      responses:
+        '200':
+          description: Масив курсів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Course'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Для отримання доступу, введіть ваш JWT токен. Swagger автоматично підставить `Bearer ` перед токеном, тому вводьте **лише сам токен**.
+        
+        **Очікуваний Payload (вміст) вашого JWT токена:**
+        ```json
+        {
+          "userId": "60d0fe4f5311236168a109ca", 
+          "email": "student@example.com",
+          "role": "STUDENT",         
+          "iat": 1624623421,                    
+          "exp": 1624627021                    
+        }
+        ```
+
+  schemas:
+    BaseEntity:
+      type: object
+      properties:
+        _id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    LoginInput:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: student@example.com
+        password:
+          type: string
+          format: password
+          example: securepassword123
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT токен для доступу до API
+        user:
+          $ref: '#/components/schemas/User'
+
+    UserInput:
+      type: object
+      required:
+        - username
+        - email
+        - password
+        - role
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        role:
+          type: string
+          enum: [STUDENT, INSTRUCTOR, ADMIN]
+        bio:
+          type: string
+          
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            wishlist:
+              type: array
+              description: Масив ID збережених курсів
+              items:
+                type: string
+
+    LessonInput:
+      type: object
+      required:
+        - title
+        - durationMinutes
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        videoUrl:
+          type: string
+        durationMinutes:
+          type: integer
+        isFreePreview:
+          type: boolean
+          default: false
+          
+    Lesson:
+      allOf:
+        - $ref: '#/components/schemas/LessonInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+
+    Module:
+      type: object
+      properties:
+        _id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        lessons:
+          type: array
+          description: Масив уроків всередині модуля
+          items:
+            $ref: '#/components/schemas/Lesson'
+
+    CourseInput:
+      type: object
+      required:
+        - title
+        - instructorId
+        - category
+        - price
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        instructorId:
+          type: string
+        category:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        price:
+          type: number
+          description: 0 означає безкоштовний курс
+        level:
+          type: string
+          enum: [BEGINNER, INTERMEDIATE, ADVANCED, ALL_LEVELS]
+          
+    Course:
+      allOf:
+        - $ref: '#/components/schemas/CourseInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            modules:
+              type: array
+              description: Навчальний план (Модулі -> Уроки)
+              items:
+                $ref: '#/components/schemas/Module'
+            averageRating:
+              type: number
+              default: 0
+            reviewCount:
+              type: integer
+              default: 0
+            studentsCount:
+              type: integer
+              default: 0
+
+    Enrollment:
+      type: object
+      properties:
+        _id:
+          type: string
+        studentId:
+          type: string
+        courseId:
+          type: string
+        pricePaid:
+          type: number
+        enrolledAt:
+          type: string
+          format: date-time
+        completedLessons:
+          type: array
+          description: Масив ID уроків, які студент вже подивився
+          items:
+            type: string
+        progressPercentage:
+          type: number
+          description: Вираховується динамічно або оновлюється через хуки
+          example: 45.5
+        isCompleted:
+          type: boolean
+          default: false
+
+    Review:
+      allOf:
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            courseId:
+              type: string
+            studentId:
+              type: string
+            rating:
+              type: number
+            comment:
+              type: string
