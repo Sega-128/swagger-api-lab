@@ -1,0 +1,823 @@
+openapi: 3.0.0
+info:
+  title: Food Delivery API (MongoDB Lab)
+  description: |
+    Прототип API платформи доставки їжі.
+  version: 1.0.0
+tags:
+  - name: Auth
+    description: Реєстрація та авторизація користувачів
+  - name: Users
+    description: Профілі, масиви адрес доставки та улюблені ресторани
+  - name: Restaurants
+    description: Управління ресторанами, гео-пошук та рейтинги
+  - name: Menu
+    description: Глибоко вкладені структури меню та страв
+  - name: Orders
+    description: Оформлення замовлень та відстеження статусів
+  - name: Analytics
+    description: Агрегація доходів та популярних страв
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Реєстрація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувача створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Авторизація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Успішна авторизація, повертає токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Невірний email або пароль
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Деталі профілю
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Об'єкт користувача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/addresses:
+    post:
+      tags:
+        - Users
+      summary: Додати адресу доставки (GeoJSON Point)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressInput'
+      responses:
+        '201':
+          description: Адресу додано
+
+  /users/{id}/favorites/{restaurantId}:
+    post:
+      tags:
+        - Users
+      summary: Додати ресторан в улюблені
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ресторан збережено
+    delete:
+      tags:
+        - Users
+      summary: Видалити ресторан з улюблених
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ресторан видалено
+
+  /restaurants/nearby:
+    get:
+      tags:
+        - Restaurants
+      summary: Знайти найближчі ресторани
+      description: Вимагає наявності 2dsphere індексу на полі `location`. Повертає ресторани, відсортовані за відстанню.
+      parameters:
+        - name: lng
+          in: query
+          required: true
+          description: Довгота (Longitude)
+          schema:
+            type: number
+        - name: lat
+          in: query
+          required: true
+          description: Широта (Latitude)
+          schema:
+            type: number
+        - name: maxDistance
+          in: query
+          description: Максимальна відстань у метрах
+          schema:
+            type: integer
+            default: 5000
+        - name: cuisine
+          in: query
+          description: Фільтр за типом кухні
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список ресторанів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Restaurant'
+
+  /restaurants:
+    post:
+      tags:
+        - Restaurants
+      summary: Створення ресторану
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantInput'
+      responses:
+        '201':
+          description: Ресторан створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+
+  /restaurants/search:
+    get:
+      tags:
+        - Restaurants
+      summary: Повнотекстовий пошук ресторанів ( title, descriptions, cuisines)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Результати пошуку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Restaurant'
+
+  /restaurants/autocomplete:
+    get:
+      tags:
+        - Restaurants
+      summary: Швидкі підказки при пошуку ресторану
+      description: Повертає мінімальний набір даних (назва, id, лого) для випадаючого списку.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Частина назви ресторану або назва кухні
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список підказок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    name:
+                      type: string
+                    imageUrl:
+                      type: string
+
+  /restaurants/{id}:
+    get:
+      tags:
+        - Restaurants
+      summary: Деталі ресторану та його меню
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ресторан з меню
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+
+  /restaurants/{id}/menu:
+    post:
+      tags:
+        - Menu
+      summary: Додати категорію меню (напр. "Піци", "Напої")
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+      responses:
+        '201':
+          description: Категорію створено
+
+  /restaurants/{id}/menu/{categoryId}/items:
+    post:
+      tags:
+        - Menu
+      summary: Додати страву в категорію
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemInput'
+      responses:
+        '201':
+          description: Страву додано
+
+  /restaurants/{id}/menu/{categoryId}/items/{itemId}:
+    patch:
+      tags:
+        - Menu
+      summary: Змінити ціну або статус страви
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                price:
+                  type: number
+                isAvailable:
+                  type: boolean
+      responses:
+        '200':
+          description: Страву оновлено
+
+    delete:
+      tags:
+        - Menu
+      summary: Видалити страву з меню
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Страву видалено
+
+  /orders:
+    post:
+      tags:
+        - Orders
+      summary: Створити замовлення
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '201':
+          description: Замовлення прийнято
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+
+  /orders/{id}:
+    get:
+      tags:
+        - Orders
+      summary: Отримати деталі замовлення
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Замовлення
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+
+  /orders/{id}/status:
+    patch:
+      tags:
+        - Orders
+      summary: Оновити статус замовлення
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [CREATED, ACCEPTED, PREPARING, READY_FOR_PICKUP, ON_THE_WAY, DELIVERED, CANCELLED]
+      responses:
+        '200':
+          description: Статус оновлено
+
+  /users/{id}/orders:
+    get:
+      tags:
+        - Orders
+      summary: Історія замовлень користувача
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Масив замовлень
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+
+  /analytics/restaurants/{id}/daily-revenue:
+    get:
+      tags:
+        - Analytics
+      summary: Щоденна виручка ресторану
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Аналітика доходів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    date:
+                      type: string
+                      format: date
+                    revenue:
+                      type: number
+                    ordersCount:
+                      type: integer
+
+  /analytics/restaurants/{id}/popular-items:
+    get:
+      tags:
+        - Analytics
+      summary: Топ страв, які замовляють найчастіше
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список популярних страв
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    itemName:
+                      type: string
+                    totalSold:
+                      type: integer
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Для отримання доступу, введіть ваш JWT токен. Swagger автоматично підставить `Bearer ` перед токеном, тому вводьте **лише сам токен**.
+        
+        **Очікуваний Payload (вміст) вашого JWT токена:**
+        ```json
+        {
+          "userId": "60d0fe4f5311236168a109ca", 
+          "email": "user@example.com",
+          "role": "CUSTOMER",
+          "iat": 1624623421,
+          "exp": 1624627021
+        }
+        ```
+
+  schemas:
+    BaseEntity:
+      type: object
+      properties:
+        _id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    LoginInput:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: securepassword123
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT токен для доступу до API
+        user:
+          $ref: '#/components/schemas/User'
+
+    GeoJSONPoint:
+      type: object
+      required:
+        - type
+        - coordinates
+      properties:
+        type:
+          type: string
+          enum: [Point]
+          default: Point
+        coordinates:
+          type: array
+          description: "[Довгота (lng), Широта (lat)]"
+          items:
+            type: number
+            format: float
+          example: [30.5234, 50.4501]
+
+    AddressInput:
+      type: object
+      required:
+        - label
+        - location
+      properties:
+        label:
+          type: string
+          example: "Дім"
+        street:
+          type: string
+        apartment:
+          type: string
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+
+    UserAddress:
+      allOf:
+        - $ref: '#/components/schemas/AddressInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+
+    UserInput:
+      type: object
+      required:
+        - name
+        - phone
+        - password
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        role:
+          type: string
+          enum: [CUSTOMER, RESTAURANT_MANAGER, COURIER, ADMIN]
+          default: CUSTOMER
+          description: Роль користувача (визначає рівень доступу до API)
+
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            addresses:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserAddress'
+            favoriteRestaurants:
+              type: array
+              items:
+                type: string
+
+    MenuItemModifier:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Подвійний сир"
+        extraPrice:
+          type: number
+          example: 25
+
+    MenuItemInput:
+      type: object
+      required:
+        - name
+        - price
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        isAvailable:
+          type: boolean
+          default: true
+        modifiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItemModifier'
+            
+    MenuItem:
+      allOf:
+        - $ref: '#/components/schemas/MenuItemInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+
+    MenuCategory:
+      type: object
+      properties:
+        _id:
+          type: string
+        title:
+          type: string
+          example: "Піци"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+
+    RestaurantInput:
+      type: object
+      required:
+        - name
+        - location
+        - cuisines
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        cuisines:
+          type: array
+          items:
+            type: string
+            example: "Суші"
+        location:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        addressText:
+          type: string
+        deliveryFee:
+          type: number
+          default: 50
+
+    Restaurant:
+      allOf:
+        - $ref: '#/components/schemas/RestaurantInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            menu:
+              type: array
+              items:
+                $ref: '#/components/schemas/MenuCategory'
+            averageRating:
+              type: number
+              default: 0
+            reviewCount:
+              type: integer
+              default: 0
+            isActive:
+              type: boolean
+              default: true
+
+    OrderItemInput:
+      type: object
+      required:
+        - menuItemId
+        - quantity
+        - priceAtOrder
+      properties:
+        menuItemId:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+        priceAtOrder:
+          type: number
+        selectedModifiers:
+          type: array
+          items:
+            type: string
+            example: "Подвійний сир"
+
+    OrderInput:
+      type: object
+      required:
+        - userId
+        - restaurantId
+        - items
+        - deliveryLocation
+      properties:
+        userId:
+          type: string
+        restaurantId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemInput'
+        deliveryLocation:
+          $ref: '#/components/schemas/GeoJSONPoint'
+        deliveryAddressText:
+          type: string
+          example: "вул. Хрещатик, 1, кв. 15"
+        
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            totalPrice:
+              type: number
+            status:
+              type: string
+              enum: [CREATED, ACCEPTED, PREPARING, READY_FOR_PICKUP, ON_THE_WAY, DELIVERED, CANCELLED]
+              default: CREATED
