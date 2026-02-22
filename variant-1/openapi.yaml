@@ -1,0 +1,791 @@
+openapi: 3.0.0
+info:
+  title: E-commerce API (MongoDB Lab)
+  description: |
+    Прототип API для платформи електронної комерції.
+  version: 1.2.0
+tags:
+  - name: Auth
+    description: Авторизація та отримання токена
+  - name: Users
+    description: Управління профілями
+  - name: Products
+    description: Управління каталогом, фільтрація, рейтинги та пошук
+  - name: Cart
+    description: Управління кошиком користувача
+  - name: Orders
+    description: Оформлення та управління замовленнями
+  - name: Analytics
+    description: Аналітичні звіти
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Реєстрація нового користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувача успішно створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: логін
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Успішний вхід
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                    example: "eyJhbGciOiJIUzI1NiIsInR5..."
+                  user:
+                    $ref: '#/components/schemas/User'
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Отримання профілю користувача
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Профіль користувача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    put:
+      tags:
+        - Users
+      summary: Повне оновлення профілю
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '200':
+          description: Профіль успішно оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/addresses/{addressId}:
+    patch:
+      tags:
+        - Users
+      summary: Оновлення однієї адреси
+      description: Оновлює конкретну адресу
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                city:
+                  type: string
+                street:
+                  type: string
+                isDefault:
+                  type: boolean
+      responses:
+        '200':
+          description: Адресу оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /products:
+    get:
+      tags:
+        - Products
+      summary: Каталог товарів (Фільтрація та пагінація)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+        - name: attributeKey
+          in: query
+          schema:
+            type: string
+        - name: attributeValue
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список товарів
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+    post:
+      tags:
+        - Products
+      summary: Створення нового товару
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: Товар створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+  /products/search:
+    get:
+      tags:
+        - Products
+      summary: Повнотекстовий пошук 
+      parameters:
+        - name: query
+          description: шукає по полях name та description
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Результати пошуку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+
+  /products/autocomplete:
+    get:
+      tags:
+        - Products
+      summary: Автодоповнення пошуку
+      parameters:
+        - name: query
+          description: Пошук товарів за частиною назви ( поле name )
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Короткі варіанти
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    name:
+                      type: string
+
+  /products/{id}:
+    get:
+      tags:
+        - Products
+      summary: Отримання товару за ID
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Деталі товару
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    put:
+      tags:
+        - Products
+      summary: Оновлення товару
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '200':
+          description: Оновлений товар
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    delete:
+      tags:
+        - Products
+      summary: Видалення товару
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204':
+          description: Видалено
+
+  /products/{id}/stock:
+    patch:
+      tags:
+        - Products
+      summary: Зміна залишку на складі
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: integer
+      responses:
+        '200':
+          description: Актуальний залишок
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stockQuantity:
+                    type: integer
+
+  /products/{id}/rating:
+    patch:
+      tags:
+        - Products
+      summary: Додавання оцінки товару
+      description: Збільшує reviewCount і перераховує averageRating.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: number
+                  example: 5
+      responses:
+        '200':
+          description: Рейтинг оновлено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  averageRating:
+                    type: number
+                  reviewCount:
+                    type: integer
+
+  /users/{id}/cart:
+    post:
+      tags:
+        - Cart
+      summary: Додавання товару в кошик
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartItemInput'
+      responses:
+        '200':
+          description: Кошик оновлено
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CartItem'
+    delete:
+      tags:
+        - Cart
+      summary: Очищення всього кошика
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Кошик очищено
+
+  /users/{id}/cart/{productId}:
+    delete:
+      tags:
+        - Cart
+      summary: Видалення товару з кошика
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Кошик оновлено
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CartItem'
+
+  /orders:
+    get:
+      tags:
+        - Orders
+      summary: Всі замовлення (Адмін)
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Список замовлень
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+
+  /orders/checkout:
+    post:
+      tags:
+        - Orders
+      summary: Оформлення замовлення
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - shippingAddressId
+              properties:
+                userId:
+                  type: string
+                shippingAddressId:
+                  type: string
+                  description: ID адреси з профілю користувача
+      responses:
+        '201':
+          description: Створене замовлення
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+
+  /orders/{id}/status:
+    patch:
+      tags:
+        - Orders
+      summary: Зміна статусу замовлення
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN` (для статусів SHIPPED, DELIVERED)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  $ref: '#/components/schemas/OrderStatus'
+      responses:
+        '200':
+          description: Статус оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+
+  /users/{id}/orders:
+    get:
+      tags:
+        - Orders
+      summary: Історія замовлень користувача
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/PageParam'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Масив замовлень
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+
+  /analytics/sales-by-category:
+    get:
+      tags:
+        - Analytics
+      summary: Звіт продажів за категоріями
+      description: "**Доступ:** Тільки для користувачів з роллю `ADMIN`."
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Аналітика
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SalesByCategory'
+
+  /analytics/users/{id}/recommendations:
+    get:
+      tags:
+        - Analytics
+      summary: Персональні рекомендації
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Рекомендовані товари
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        **JWT Токен авторизації.**
+        Вставте сюди токен, отриманий після логіну.
+        
+        **Payload токена містить:**
+        * `userId` (string) - Унікальний ідентифікатор користувача
+        * `role` (string) - Роль користувача (`USER` або `ADMIN`)
+        * `exp` (number) - Час закінчення дії токена (Timestamp)
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 20
+  schemas:
+    OrderStatus:
+      type: string
+      enum: [CREATED, PAID, SHIPPED, DELIVERED, CANCELLED]
+    UserRole:
+      type: string
+      enum: [USER, ADMIN]
+      default: USER
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Помилка сервера"
+        statusCode:
+          type: integer
+          example: 500
+    Address:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "addr_1"
+        city:
+          type: string
+        street:
+          type: string
+        zipCode:
+          type: string
+        isDefault:
+          type: boolean
+    UserInput:
+      type: object
+      required:
+        - email
+        - password
+        - firstName
+        - lastName
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        firstName:
+          type: string
+        lastName:
+          type: string
+        addresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            role:
+              $ref: '#/components/schemas/UserRole'
+            createdAt:
+              type: string
+              format: date-time
+            cart:
+              type: array
+              items:
+                $ref: '#/components/schemas/CartItem'
+
+    ProductInput:
+      type: object
+      required:
+        - name
+        - price
+        - category
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        category:
+          type: string
+        stockQuantity:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+        averageRating:
+          type: number
+          example: 0
+        reviewCount:
+          type: integer
+          example: 0
+        attributes:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              value:
+                type: string
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+
+    CartItemInput:
+      type: object
+      required:
+        - productId
+        - quantity
+      properties:
+        productId:
+          type: string
+        quantity:
+          type: integer
+    CartItem:
+      allOf:
+        - $ref: '#/components/schemas/CartItemInput'
+        - type: object
+          properties:
+            name:
+              type: string
+            priceAtAdded:
+              type: number
+
+    Order:
+      type: object
+      properties:
+        _id:
+          type: string
+        userId:
+          type: string
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        totalAmount:
+          type: number
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        createdAt:
+          type: string
+          format: date-time
+
+    SalesByCategory:
+      type: object
+      properties:
+        category:
+          type: string
+        totalRevenue:
+          type: number
+        totalItemsSold:
+          type: integer
