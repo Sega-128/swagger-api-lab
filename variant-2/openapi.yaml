@@ -1,0 +1,745 @@
+openapi: 3.0.0
+info:
+  title: Social Network API (MongoDB Lab)
+  description: |
+    Прототип API для соціальної мережі.
+  version: 1.1.0
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Аутентифікація та реєстрація
+  - name: Users
+    description: Управління профілями, пошук та закладки
+  - name: Network
+    description: Система підписок
+  - name: Posts
+    description: Створення постів, стрічка, лайки
+  - name: Comments
+    description: Коментарі
+  - name: Analytics
+    description: Аналітика Тренди, ТОП-автори
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Реєстрація нового користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegisterInput'
+      responses:
+        '201':
+          description: Користувача успішно зареєстровано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Вхід в систему
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginInput'
+      responses:
+        '200':
+          description: Успішний вхід. Повертає JWT токен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Неправильний email або пароль
+
+  /users:
+    get:
+      tags:
+        - Users
+      summary: Каталог користувачів
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Список користувачів з пагінацією
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+
+  /users/autocomplete:
+    get:
+      tags:
+        - Users
+      summary: Автодоповнення пошуку користувачів
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Короткі профілі
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    username:
+                      type: string
+                    avatarUrl:
+                      type: string
+
+  /users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Отримання профілю
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Деталі профілю
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    put:
+      tags:
+        - Users
+      summary: Оновлення профілю
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '200':
+          description: Профіль оновлено
+
+  /users/{id}/bookmarks:
+    post:
+      tags:
+        - Users
+      summary: Зберегти пост у закладки
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - postId
+              properties:
+                postId:
+                  type: string
+      responses:
+        '200':
+          description: Пост збережено
+
+  /users/{id}/bookmarks/{postId}:
+    delete:
+      tags:
+        - Users
+      summary: Видалити пост із закладок
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Пост видалено із закладок
+
+  /users/{id}/follow:
+    post:
+      tags:
+        - Network
+      summary: Підписатися на користувача
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - targetUserId
+              properties:
+                targetUserId:
+                  type: string
+      responses:
+        '200':
+          description: Підписка успішна
+
+  /users/{id}/follow/{targetId}:
+    delete:
+      tags:
+        - Network
+      summary: Відписатися від користувача
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Відписка успішна
+
+  /users/{id}/followers:
+    get:
+      tags:
+        - Network
+      summary: Список підписників користувача
+      description: Отримує профілі користувачів
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Масив профілів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserShort'
+
+  /posts:
+    get:
+      tags:
+        - Posts
+      summary: Глобальний пошук постів
+      parameters:
+        - name: authorId
+          in: query
+          schema:
+            type: string
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Список постів
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+    post:
+      tags:
+        - Posts
+      summary: Створення поста
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostInput'
+      responses:
+        '201':
+          description: Пост створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+
+  /posts/search:
+    get:
+      tags:
+        - Posts
+      summary: Повнотекстовий пошук постів ( content і tag)
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Результати пошуку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Post'
+
+  /users/{id}/feed:
+    get:
+      tags:
+        - Posts
+      summary: Стрічка новин 
+      description: Пости від користувачів, відсортовані за датою.
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Стрічка новин
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Post'
+
+  /posts/{id}:
+    get:
+      tags:
+        - Posts
+      summary: Деталі поста з коментарями
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Пост знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+    patch:
+      tags:
+        - Posts
+      summary: Оновлення тексту або тегів поста
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Пост оновлено
+    delete:
+      tags:
+        - Posts
+      summary: Видалення поста
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '204':
+          description: Пост видалено
+
+  /posts/{id}/like:
+    post:
+      tags:
+        - Posts
+      summary: Поставити лайк
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+              properties:
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Лайк поставлено
+
+  /posts/{id}/like/{userId}:
+    delete:
+      tags:
+        - Posts
+      summary: Прибрати лайк
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Лайк прибрано
+
+  /posts/{id}/comments:
+    post:
+      tags:
+        - Comments
+      summary: Додати коментар
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      responses:
+        '201':
+          description: Коментар додано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+
+  /posts/{id}/comments/{commentId}:
+    patch:
+      tags:
+        - Comments
+      summary: Редагувати коментар
+      description: Оновлюєм текст конкретного коментаря
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+      responses:
+        '200':
+          description: Коментар оновлено
+    delete:
+      tags:
+        - Comments
+      summary: Видалити коментар
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Коментар видалено
+
+  /analytics/trending-tags:
+    get:
+      tags:
+        - Analytics
+      summary: Трендові хештеги
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Тренди
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrendingTag'
+
+  /analytics/top-creators:
+    get:
+      tags:
+        - Analytics
+      summary: ТОП-автори за лайками 
+      description: Загальна кількість лайків на всіх постах кожного автора.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Список найкращих авторів
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    userId:
+                      type: string
+                    username:
+                      type: string
+                    totalLikes:
+                      type: integer
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        **JWT Токен авторизації.**
+        Вставте сюди токен, отриманий після логіну.
+        
+        **Payload токена містить:**
+        * `userId` (string) - Унікальний ідентифікатор користувача
+        * `role` (string) - Роль користувача (`USER` або `ADMIN`)
+        * `exp` (number) - Час закінчення дії токена (Timestamp)
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 20
+    IdPathParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    AuthLoginInput:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        password:
+          type: string
+          format: password
+          example: "secretPass123!"
+
+    AuthRegisterInput:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - type: object
+          required:
+            - password
+          properties:
+            password:
+              type: string
+              format: password
+              example: "secretPass123!"
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT Bearer токен для авторизації
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        user:
+          $ref: '#/components/schemas/User'
+
+    # --- Основні схеми ---
+    UserInput:
+      type: object
+      required:
+        - username
+        - email
+      properties:
+        username:
+          type: string
+          example: "cool_dev99"
+        email:
+          type: string
+          format: email
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+          
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            role:                  
+              type: string
+              enum: [USER, ADMIN]
+              default: USER
+              example: "USER"
+            followersCount:
+              type: integer
+              example: 0
+            followingCount:
+              type: integer
+              example: 0
+            followers:
+              type: array
+              items:
+                type: string
+            following:
+              type: array
+              items:
+                type: string
+            savedPosts:
+              type: array
+              description: Масив ID збережених постів (закладки)
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+
+    UserShort:
+      type: object
+      properties:
+        _id:
+          type: string
+        username:
+          type: string
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        followersCount:
+          type: integer
+
+    CommentInput:
+      type: object
+      required:
+        - authorId
+        - text
+      properties:
+        authorId:
+          type: string
+        text:
+          type: string
+          
+    Comment:
+      allOf:
+        - $ref: '#/components/schemas/CommentInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+
+    PostInput:
+      type: object
+      required:
+        - authorId
+        - content
+      properties:
+        authorId:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        mediaUrls:
+          type: array
+          items:
+            type: string
+            
+    Post:
+      allOf:
+        - $ref: '#/components/schemas/PostInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            likesCount:
+              type: integer
+              example: 0
+            likedBy:
+              type: array
+              items:
+                type: string
+            comments:
+              type: array
+              items:
+                $ref: '#/components/schemas/Comment'
+            createdAt:
+              type: string
+              format: date-time
+
+    TrendingTag:
+      type: object
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
