@@ -1,0 +1,754 @@
+openapi: 3.0.0
+info:
+  title: Task Management API (MongoDB Lab)
+  description: |
+    Прототип API для системи управління проектами.
+  version: 1.0.0
+tags:
+  - name: Auth
+    description: Реєстрація та авторизація користувачів
+  - name: Boards
+    description: Управління дошками, учасниками та колонками
+  - name: Tasks
+    description: Створення, пошук та переміщення задач
+  - name: Task Details
+    description: Чеклісти, коментарі, виконавці та теги
+  - name: Analytics
+    description: Агрегації навантаження та статистики
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Реєстрація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувача створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Авторизація користувача
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Успішна авторизація, повертає токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Невірний email або пароль
+
+  /boards:
+    get:
+      tags:
+        - Boards
+      summary: Список "boards" користувача
+      description: Отримати "board", де поточний юзер є власником або учасником.
+      responses:
+        '200':
+          description: Масив "boards"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Board'
+    post:
+      tags:
+        - Boards
+      summary: Створення нової "board"
+      description: Створює "board" з базовим набором колонок ("To Do", "In Progress", "Done").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoardInput'
+      responses:
+        '201':
+          description: Дошку створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+
+  /boards/{id}:
+    get:
+      tags:
+        - Boards
+      summary: Деталі
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Об'єкт "board" з колонками
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+
+  /boards/{id}/members:
+    post:
+      tags:
+        - Boards
+      summary: Додати учасника "board"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoardMember'
+      responses:
+        '200':
+          description: Учасника додано
+
+  /boards/{id}/columns:
+    post:
+      tags:
+        - Boards
+      summary: Додати нову колонку
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColumnInput'
+      responses:
+        '201':
+          description: Колонку додано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+
+  /boards/{boardId}/tasks:
+    get:
+      tags:
+        - Tasks
+      summary: Отримати всі задачі
+      description: Повертає задачі для "board". Підтримує фільтрацію по колонці, виконавцю та пріоритету.
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: columnId
+          in: query
+          schema:
+            type: string
+        - name: assigneeId
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [LOW, MEDIUM, HIGH, URGENT]
+      responses:
+        '200':
+          description: Масив задач, відсортований за полем `order`
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+
+  /tasks:
+    post:
+      tags:
+        - Tasks
+      summary: Створити нову задачу
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '201':
+          description: Задачу створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+
+  /tasks/search:
+    get:
+      tags:
+        - Tasks
+      summary: Повнотекстовий пошук задач ( title, description, tags )
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: boardId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Результати пошуку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+
+  /tasks/autocomplete:
+    get:
+      tags:
+        - Tasks
+      summary: Швидкий автокомпліт задач (по title)
+      description: Повертає лише _id та title для випадаючого списку під час вводу тексту.
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: boardId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Короткий список знайдених задач
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    title:
+                      type: string
+
+  /tasks/{id}:
+    get:
+      tags:
+        - Tasks
+      summary: Деталі задачі
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Об'єкт задачі
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    delete:
+      tags:
+        - Tasks
+      summary: Видалити задачу
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Видалено
+
+  /tasks/{id}/move:
+    patch:
+      tags:
+        - Tasks
+      summary: Перемістити задачу (Drag and Drop)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - columnId
+                - order
+              properties:
+                columnId:
+                  type: string
+                order:
+                  type: number
+                  description: Нова позиція задачі в колонці
+      responses:
+        '200':
+          description: Задачу переміщено
+
+  /tasks/{id}/assignees:
+    post:
+      tags:
+        - Task Details
+      summary: Призначити виконавця
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+              properties:
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Виконавця додано
+
+  /tasks/{id}/assignees/{userId}:
+    delete:
+      tags:
+        - Task Details
+      summary: Прибрати виконавця
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Виконавця прибрано
+
+  /tasks/{id}/checklists:
+    post:
+      tags:
+        - Task Details
+      summary: Додати пункт чекліста
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+      responses:
+        '201':
+          description: Пункт додано
+
+  /tasks/{id}/checklists/{itemId}:
+    patch:
+      tags:
+        - Task Details
+      summary: Оновити статус чекліста
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isCompleted:
+                  type: boolean
+                title:
+                  type: string
+      responses:
+        '200':
+          description: Чекліст оновлено
+    delete:
+      tags:
+        - Task Details
+      summary: Видалити пункт чекліста
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Пункт видалено
+
+  /tasks/{id}/comments:
+    post:
+      tags:
+        - Task Details
+      summary: Додати коментар до задачі
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      responses:
+        '201':
+          description: Коментар додано
+
+  /analytics/boards/{boardId}/workload:
+    get:
+      tags:
+        - Analytics
+      summary: Завантаженість команди (Workload)
+      description: Рахує кількість задач на кожного учасника "board".
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Статистика завантаженості
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    assigneeId:
+                      type: string
+                    taskCount:
+                      type: integer
+
+  /analytics/boards/{boardId}/status:
+    get:
+      tags:
+        - Analytics
+      summary: Статистика задач по колонках
+      description: Рахує кількість задач у кожній колонці (напр. 10 в To Do, 2 в Done).
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Статистика колонок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    columnId:
+                      type: string
+                    taskCount:
+                      type: integer
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Для отримання доступу, введіть ваш JWT токен. Swagger автоматично підставить `Bearer ` перед токеном, тому вводьте **лише сам токен**.
+        
+        **Очікуваний Payload (вміст) вашого JWT токена:**
+        ```json
+        {
+          "userId": "60d0fe4f5311236168a109ca", 
+          "email": "user@example.com",         
+          "iat": 1624623421,                    
+          "exp": 1624627021                    
+        }
+        ```
+
+  schemas:
+    BaseEntity:
+      type: object
+      properties:
+        _id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    BoardMember:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: string
+        role:
+          type: string
+          enum: [VIEWER, EDITOR, ADMIN]
+
+    ColumnInput:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+
+    BoardColumn:
+      allOf:
+        - $ref: '#/components/schemas/ColumnInput'
+        - type: object
+          properties:
+            _id:
+              type: string
+            order:
+              type: number
+
+    LoginInput:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: securepassword123
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT токен для доступу до захищених роутів
+        user:
+          $ref: '#/components/schemas/User'
+
+    UserInput:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          example: john_doe
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: Пароль не буде повертатись у відповіді
+        avatarUrl:
+          type: string
+
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserInput'
+        - $ref: '#/components/schemas/BaseEntity'
+
+    BoardInput:
+      type: object
+      required:
+        - title
+        - ownerId
+      properties:
+        title:
+          type: string
+          example: "Project Alpha"
+        description:
+          type: string
+        ownerId:
+          type: string
+
+    Board:
+      allOf:
+        - $ref: '#/components/schemas/BoardInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            members:
+              type: array
+              description: Користувачі з доступом до "board"
+              items:
+                $ref: '#/components/schemas/BoardMember'
+            columns:
+              type: array
+              description: Списки/Колонки (To Do, In Progress, Done)
+              items:
+                $ref: '#/components/schemas/BoardColumn'
+
+    CommentInput:
+      type: object
+      required:
+        - authorId
+        - text
+      properties:
+        authorId:
+          type: string
+        text:
+          type: string
+
+    Comment:
+      allOf:
+        - $ref: '#/components/schemas/CommentInput'
+        - $ref: '#/components/schemas/BaseEntity'
+
+    ChecklistItem:
+      type: object
+      properties:
+        _id:
+          type: string
+        title:
+          type: string
+        isCompleted:
+          type: boolean
+          default: false
+
+    TaskInput:
+      type: object
+      required:
+        - boardId
+        - columnId
+        - title
+      properties:
+        boardId:
+          type: string
+        columnId:
+          type: string
+        title:
+          type: string
+          example: "Налаштувати CI/CD Pipeline"
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+          default: MEDIUM
+        dueDate:
+          type: string
+          format: date-time
+        order:
+          type: number
+          description: Індекс сортування всередині колонки
+          example: 0
+        tags:
+          type: array
+          items:
+            type: string
+            example: "devops"
+
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskInput'
+        - $ref: '#/components/schemas/BaseEntity'
+        - type: object
+          properties:
+            assignees:
+              type: array
+              description: Масив ID виконавців
+              items:
+                type: string
+            checklists:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChecklistItem'
+            comments:
+              type: array
+              items:
+                $ref: '#/components/schemas/Comment'
+            updatedAt:
+              type: string
+              format: date-time
