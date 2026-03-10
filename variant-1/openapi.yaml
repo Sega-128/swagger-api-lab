@@ -220,6 +220,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Результати пошуку
@@ -447,6 +449,23 @@ paths:
           in: query
           schema:
             type: string
+        - name: userId
+          in: query
+          description: Фільтр за користувачем
+          schema:
+            type: string
+        - name: from
+          in: query
+          description: Початкова дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Кінцева дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -530,6 +549,30 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/PathId'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - name: minTotalAmount
+          in: query
+          schema:
+            type: number
+        - name: maxTotalAmount
+          in: query
+          schema:
+            type: number
+        - name: from
+          in: query
+          description: Початкова дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Кінцева дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
         - $ref: '#/components/parameters/PageParam'
         - name: limit
           in: query
@@ -578,6 +621,7 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Рекомендовані товари

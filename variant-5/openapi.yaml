@@ -172,6 +172,16 @@ paths:
           description: Фільтр за типом кухні
           schema:
             type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
       responses:
         '200':
           description: Список ресторанів
@@ -212,6 +222,16 @@ paths:
           required: true
           schema:
             type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
       responses:
         '200':
           description: Результати пошуку
@@ -235,6 +255,11 @@ paths:
           description: Частина назви ресторану або назва кухні
           schema:
             type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
       responses:
         '200':
           description: Список підказок
@@ -490,6 +515,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: from
+          in: query
+          description: Початкова дата (включно)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Кінцева дата (включно)
+          schema:
+            type: string
+            format: date
       responses:
         '200':
           description: Аналітика доходів
@@ -519,6 +556,11 @@ paths:
           required: true
           schema:
             type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
       responses:
         '200':
           description: Список популярних страв

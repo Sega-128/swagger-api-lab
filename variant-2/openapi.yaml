@@ -71,6 +71,17 @@ paths:
         - Users
       summary: Каталог користувачів
       parameters:
+        - name: q
+          in: query
+          description: Пошук по username/email
+          schema:
+            type: string
+        - name: role
+          in: query
+          description: Фільтр за роллю користувача
+          schema:
+            type: string
+            enum: [USER, ADMIN]
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -261,6 +272,18 @@ paths:
           in: query
           schema:
             type: string
+        - name: from
+          in: query
+          description: Початкова дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Кінцева дата створення createdAt включно
+          schema:
+            type: string
+            format: date-time
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -306,6 +329,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Результати пошуку

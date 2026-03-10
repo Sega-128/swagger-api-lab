@@ -196,6 +196,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Результати пошуку
@@ -218,6 +220,11 @@ paths:
           required: true
           schema:
             type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
       responses:
         '200':
           description: Короткий список знайдених курсів
@@ -474,6 +481,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Список курсів з прогресом
@@ -495,6 +504,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Масив відгуків
@@ -567,6 +578,12 @@ paths:
       tags:
         - Analytics
       summary: ТОП курсів за рейтингом та кількістю відгуків
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
       responses:
         '200':
           description: Масив курсів
@@ -596,6 +613,20 @@ components:
           "exp": 1624627021                    
         }
         ```
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 20
 
   schemas:
     BaseEntity:

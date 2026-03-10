@@ -68,6 +68,20 @@ paths:
         - Boards
       summary: Список "boards" користувача
       description: Отримати "board", де поточний юзер є власником або учасником.
+      parameters:
+        - name: q
+          in: query
+          description: Пошук по назві/опису дошки
+          schema:
+            type: string
+        - name: role
+          in: query
+          description: Роль поточного користувача в board
+          schema:
+            type: string
+            enum: [OWNER, MEMBER]
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Масив "boards"
@@ -173,6 +187,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
         - name: columnId
           in: query
           schema:
@@ -230,6 +246,8 @@ paths:
           in: query
           schema:
             type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Результати пошуку
@@ -256,6 +274,7 @@ paths:
           in: query
           schema:
             type: string
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Короткий список знайдених задач
@@ -487,6 +506,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: from
+          in: query
+          description: Початкова дата створення задач createdAt включно
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Кінцева дата створення задач createdAt включно
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: Статистика завантаженості
@@ -514,6 +545,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: from
+          in: query
+          description: Початкова дата створення задач createdAt включно
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Кінцева дата створення задач createdAt включно
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: Статистика колонок
@@ -547,6 +590,20 @@ components:
           "exp": 1624627021                    
         }
         ```
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 20
 
   schemas:
     BaseEntity:
